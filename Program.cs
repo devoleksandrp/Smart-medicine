@@ -1,139 +1,70 @@
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 
-Console.WriteLine("Версія 2: конструктори та аксесори");
+Console.WriteLine("Версія 3: предикатні функції та бізнес-методи");
 Console.WriteLine("Старт імітації");
 
 var doctor = new Doctor("D-100", "Олена Коваль", "Кардіолог", 9);
-var patient = new Patient("P-001", "Андрій Шевченко", "+380631234567", "Середня");
-var patientCopy = new Patient(patient);
-patientCopy.Phone = "+380631111111";
+var patient = new Patient("P-001", "Андрій Шевченко", "+380631234567", new DateTime(1988, 4, 12), RiskGroup.Medium);
+var vitals = new VitalSigns(37.2, 96, 138, 88, 95);
+var appointment = new Appointment(patient, doctor, DateTime.Now.AddHours(2), "Контроль тиску");
 
-var department = new Department("CARD", "Кардіологія", doctor);
-var clinic = new SmartClinic("SM-01", "Smart-медицина Київ", department);
-
-Console.WriteLine(clinic.Describe());
 Console.WriteLine(patient.Describe());
-Console.WriteLine($"Копія пацієнта: {patientCopy.FullName}, телефон: {patientCopy.Phone}");
-Console.WriteLine($"Створено пацієнтів: {Patient.CreatedCount}");
+Console.WriteLine($"Пацієнт повнолітній: {patient.IsAdult()}");
+Console.WriteLine($"Пацієнт потребує уваги лікаря: {patient.NeedsDoctorAttention(vitals)}");
+Console.WriteLine($"Лікар досвідчений: {doctor.IsExperienced()}");
+Console.WriteLine($"Прийом активний: {appointment.IsPlanned()}");
 Console.WriteLine("Фініш імітації");
 
-public class SmartClinic
+public enum RiskGroup
 {
-    public SmartClinic()
-        : this("CL-000", "Нова клініка", new Department())
-    {
-    }
-
-    public SmartClinic(string id, string name, Department department)
-    {
-        Id = id;
-        Name = name;
-        Department = department;
-    }
-
-    public SmartClinic(SmartClinic source)
-        : this(source.Id + "-COPY", source.Name, source.Department)
-    {
-    }
-
-    public string Id { get; }
-
-    public string Name { get; set; }
-
-    public Department Department { get; set; }
-
-    public string Describe() => $"Клініка {Name}, відділення: {Department.Name}";
-}
-
-public class Department
-{
-    public Department()
-        : this("DEP", "Нове відділення", new Doctor())
-    {
-    }
-
-    public Department(string id, string name, Doctor mainDoctor)
-    {
-        Id = id;
-        Name = name;
-        MainDoctor = mainDoctor;
-    }
-
-    public string Id { get; }
-
-    public string Name { get; set; }
-
-    public Doctor MainDoctor { get; set; }
+    Low,
+    Medium,
+    High
 }
 
 public class Patient
 {
-    private string _phone = "невідомо";
-
-    static Patient()
-    {
-        CreatedCount = 0;
-    }
-
-    public Patient()
-        : this("P-000", "Новий пацієнт", "невідомо", "Низька")
-    {
-    }
-
-    public Patient(string id, string fullName, string phone, string riskGroup)
+    public Patient(string id, string fullName, string phone, DateTime birthDate, RiskGroup riskGroup)
     {
         Id = id;
         FullName = fullName;
         Phone = phone;
+        BirthDate = birthDate;
         RiskGroup = riskGroup;
-        CreatedCount++;
     }
-
-    public Patient(Patient source)
-        : this(source.Id + "-COPY", source.FullName, source.Phone, source.RiskGroup)
-    {
-    }
-
-    private Patient(string fullName)
-        : this("P-PRIVATE", fullName, "невідомо", "Низька")
-    {
-    }
-
-    public static int CreatedCount { get; private set; }
 
     public string Id { get; }
 
     public string FullName { get; set; }
 
-    public string Phone
+    public string Phone { get; set; }
+
+    public DateTime BirthDate { get; }
+
+    public RiskGroup RiskGroup { get; set; }
+
+    public int Age => (int)((DateTime.Today - BirthDate).TotalDays / 365.25);
+
+    public bool IsAdult() => Age >= 18;
+
+    public bool IsHighRisk() => RiskGroup == RiskGroup.High;
+
+    public bool NeedsDoctorAttention(VitalSigns vitalSigns)
     {
-        get => _phone;
-        set => _phone = string.IsNullOrWhiteSpace(value) ? "невідомо" : value;
+        return IsHighRisk() || vitalSigns.IsCritical() || vitalSigns.SystolicPressure >= 135;
     }
 
-    public string RiskGroup { get; set; }
-
-    public string Describe() => $"Пацієнт {FullName}, телефон: {Phone}, група ризику: {RiskGroup}";
+    public string Describe() => $"Пацієнт {FullName}, вік {Age}, група ризику: {RiskGroup}";
 }
 
 public class Doctor
 {
-    public Doctor()
-        : this("D-000", "Черговий лікар", "Загальна практика", 0)
-    {
-    }
-
     public Doctor(string id, string fullName, string specialization, int yearsOfExperience)
     {
         Id = id;
         FullName = fullName;
         Specialization = specialization;
         YearsOfExperience = yearsOfExperience;
-    }
-
-    public Doctor(Doctor source)
-        : this(source.Id + "-COPY", source.FullName, source.Specialization, source.YearsOfExperience)
-    {
     }
 
     public string Id { get; }
@@ -143,4 +74,51 @@ public class Doctor
     public string Specialization { get; set; }
 
     public int YearsOfExperience { get; set; }
+
+    public bool IsExperienced() => YearsOfExperience >= 5;
+}
+
+public class Appointment
+{
+    public Appointment(Patient patient, Doctor doctor, DateTime scheduledAt, string reason)
+    {
+        Patient = patient;
+        Doctor = doctor;
+        ScheduledAt = scheduledAt;
+        Reason = reason;
+    }
+
+    public Patient Patient { get; }
+
+    public Doctor Doctor { get; }
+
+    public DateTime ScheduledAt { get; }
+
+    public string Reason { get; set; }
+
+    public bool IsPlanned() => ScheduledAt > DateTime.Now;
+}
+
+public class VitalSigns
+{
+    public VitalSigns(double temperature, int pulse, int systolicPressure, int diastolicPressure, int oxygenSaturation)
+    {
+        Temperature = temperature;
+        Pulse = pulse;
+        SystolicPressure = systolicPressure;
+        DiastolicPressure = diastolicPressure;
+        OxygenSaturation = oxygenSaturation;
+    }
+
+    public double Temperature { get; }
+
+    public int Pulse { get; }
+
+    public int SystolicPressure { get; }
+
+    public int DiastolicPressure { get; }
+
+    public int OxygenSaturation { get; }
+
+    public bool IsCritical() => Temperature >= 38 || Pulse > 110 || SystolicPressure >= 150 || OxygenSaturation < 94;
 }
