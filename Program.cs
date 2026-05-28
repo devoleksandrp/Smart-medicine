@@ -1,105 +1,22 @@
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 
-Console.WriteLine("Версія 3: предикатні функції та бізнес-методи");
+Console.WriteLine("Версія 4: перевантаження операторів");
 Console.WriteLine("Старт імітації");
 
-var doctor = new Doctor("D-100", "Олена Коваль", "Кардіолог", 9);
-var patient = new Patient("P-001", "Андрій Шевченко", "+380631234567", new DateTime(1988, 4, 12), RiskGroup.Medium);
-var vitals = new VitalSigns(37.2, 96, 138, 88, 95);
-var appointment = new Appointment(patient, doctor, DateTime.Now.AddHours(2), "Контроль тиску");
+var morning = new VitalSigns(37.2, 96, 138, 88, 95);
+var evening = new VitalSigns(36.9, 88, 128, 82, 97);
+var average = (morning + evening) / 2;
+var limit = new VitalSigns(38.0, 110, 150, 95, 94);
 
-Console.WriteLine(patient.Describe());
-Console.WriteLine($"Пацієнт повнолітній: {patient.IsAdult()}");
-Console.WriteLine($"Пацієнт потребує уваги лікаря: {patient.NeedsDoctorAttention(vitals)}");
-Console.WriteLine($"Лікар досвідчений: {doctor.IsExperienced()}");
-Console.WriteLine($"Прийом активний: {appointment.IsPlanned()}");
+Console.WriteLine($"Ранкові показники: {morning}");
+Console.WriteLine($"Вечірні показники: {evening}");
+Console.WriteLine($"Середні показники: {average}");
+Console.WriteLine($"Середні показники кращі за ліміт: {average < limit}");
+Console.WriteLine($"Оператор ! для критичного стану: {!limit}");
+Console.WriteLine($"Показники після ++: {++average}");
 Console.WriteLine("Фініш імітації");
 
-public enum RiskGroup
-{
-    Low,
-    Medium,
-    High
-}
-
-public class Patient
-{
-    public Patient(string id, string fullName, string phone, DateTime birthDate, RiskGroup riskGroup)
-    {
-        Id = id;
-        FullName = fullName;
-        Phone = phone;
-        BirthDate = birthDate;
-        RiskGroup = riskGroup;
-    }
-
-    public string Id { get; }
-
-    public string FullName { get; set; }
-
-    public string Phone { get; set; }
-
-    public DateTime BirthDate { get; }
-
-    public RiskGroup RiskGroup { get; set; }
-
-    public int Age => (int)((DateTime.Today - BirthDate).TotalDays / 365.25);
-
-    public bool IsAdult() => Age >= 18;
-
-    public bool IsHighRisk() => RiskGroup == RiskGroup.High;
-
-    public bool NeedsDoctorAttention(VitalSigns vitalSigns)
-    {
-        return IsHighRisk() || vitalSigns.IsCritical() || vitalSigns.SystolicPressure >= 135;
-    }
-
-    public string Describe() => $"Пацієнт {FullName}, вік {Age}, група ризику: {RiskGroup}";
-}
-
-public class Doctor
-{
-    public Doctor(string id, string fullName, string specialization, int yearsOfExperience)
-    {
-        Id = id;
-        FullName = fullName;
-        Specialization = specialization;
-        YearsOfExperience = yearsOfExperience;
-    }
-
-    public string Id { get; }
-
-    public string FullName { get; set; }
-
-    public string Specialization { get; set; }
-
-    public int YearsOfExperience { get; set; }
-
-    public bool IsExperienced() => YearsOfExperience >= 5;
-}
-
-public class Appointment
-{
-    public Appointment(Patient patient, Doctor doctor, DateTime scheduledAt, string reason)
-    {
-        Patient = patient;
-        Doctor = doctor;
-        ScheduledAt = scheduledAt;
-        Reason = reason;
-    }
-
-    public Patient Patient { get; }
-
-    public Doctor Doctor { get; }
-
-    public DateTime ScheduledAt { get; }
-
-    public string Reason { get; set; }
-
-    public bool IsPlanned() => ScheduledAt > DateTime.Now;
-}
-
-public class VitalSigns
+public readonly struct VitalSigns : IComparable<VitalSigns>
 {
     public VitalSigns(double temperature, int pulse, int systolicPressure, int diastolicPressure, int oxygenSaturation)
     {
@@ -120,5 +37,64 @@ public class VitalSigns
 
     public int OxygenSaturation { get; }
 
+    public double RiskScore => Temperature + Pulse / 10.0 + SystolicPressure / 20.0 + (100 - OxygenSaturation);
+
     public bool IsCritical() => Temperature >= 38 || Pulse > 110 || SystolicPressure >= 150 || OxygenSaturation < 94;
+
+    public int CompareTo(VitalSigns other) => RiskScore.CompareTo(other.RiskScore);
+
+    public static VitalSigns operator +(VitalSigns left, VitalSigns right)
+    {
+        return new VitalSigns(left.Temperature + right.Temperature, left.Pulse + right.Pulse, left.SystolicPressure + right.SystolicPressure, left.DiastolicPressure + right.DiastolicPressure, left.OxygenSaturation + right.OxygenSaturation);
+    }
+
+    public static VitalSigns operator -(VitalSigns left, VitalSigns right)
+    {
+        return new VitalSigns(left.Temperature - right.Temperature, left.Pulse - right.Pulse, left.SystolicPressure - right.SystolicPressure, left.DiastolicPressure - right.DiastolicPressure, left.OxygenSaturation - right.OxygenSaturation);
+    }
+
+    public static VitalSigns operator *(VitalSigns vitalSigns, int factor)
+    {
+        return new VitalSigns(vitalSigns.Temperature * factor, vitalSigns.Pulse * factor, vitalSigns.SystolicPressure * factor, vitalSigns.DiastolicPressure * factor, vitalSigns.OxygenSaturation * factor);
+    }
+
+    public static VitalSigns operator /(VitalSigns vitalSigns, int divisor)
+    {
+        return new VitalSigns(vitalSigns.Temperature / divisor, vitalSigns.Pulse / divisor, vitalSigns.SystolicPressure / divisor, vitalSigns.DiastolicPressure / divisor, vitalSigns.OxygenSaturation / divisor);
+    }
+
+    public static VitalSigns operator +(VitalSigns vitalSigns) => vitalSigns;
+
+    public static VitalSigns operator -(VitalSigns vitalSigns)
+    {
+        return new VitalSigns(-vitalSigns.Temperature, -vitalSigns.Pulse, -vitalSigns.SystolicPressure, -vitalSigns.DiastolicPressure, -vitalSigns.OxygenSaturation);
+    }
+
+    public static VitalSigns operator ++(VitalSigns vitalSigns) => vitalSigns + new VitalSigns(0.1, 1, 1, 1, 0);
+
+    public static VitalSigns operator --(VitalSigns vitalSigns) => vitalSigns - new VitalSigns(0.1, 1, 1, 1, 0);
+
+    public static bool operator !(VitalSigns vitalSigns) => vitalSigns.IsCritical();
+
+    public static bool operator true(VitalSigns vitalSigns) => !vitalSigns.IsCritical();
+
+    public static bool operator false(VitalSigns vitalSigns) => vitalSigns.IsCritical();
+
+    public static bool operator ==(VitalSigns left, VitalSigns right) => left.Equals(right);
+
+    public static bool operator !=(VitalSigns left, VitalSigns right) => !left.Equals(right);
+
+    public static bool operator <(VitalSigns left, VitalSigns right) => left.CompareTo(right) < 0;
+
+    public static bool operator >(VitalSigns left, VitalSigns right) => left.CompareTo(right) > 0;
+
+    public static bool operator <=(VitalSigns left, VitalSigns right) => left.CompareTo(right) <= 0;
+
+    public static bool operator >=(VitalSigns left, VitalSigns right) => left.CompareTo(right) >= 0;
+
+    public override bool Equals(object? obj) => obj is VitalSigns other && CompareTo(other) == 0;
+
+    public override int GetHashCode() => HashCode.Combine(Temperature, Pulse, SystolicPressure, DiastolicPressure, OxygenSaturation);
+
+    public override string ToString() => $"T={Temperature:0.0}°C, пульс={Pulse}, тиск={SystolicPressure}/{DiastolicPressure}, SpO2={OxygenSaturation}%";
 }
