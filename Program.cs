@@ -1,100 +1,152 @@
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 
-Console.WriteLine("Версія 4: перевантаження операторів");
+Console.WriteLine("Версія 5: успадкування, інтерфейси та абстрактні класи");
 Console.WriteLine("Старт імітації");
 
-var morning = new VitalSigns(37.2, 96, 138, 88, 95);
-var evening = new VitalSigns(36.9, 88, 128, 82, 97);
-var average = (morning + evening) / 2;
-var limit = new VitalSigns(38.0, 110, 150, 95, 94);
+Person patient = new Patient("P-001", "Андрій Шевченко", "+380631234567", RiskGroup.Medium);
+MedicalWorker doctor = new Doctor("D-100", "Олена Коваль", "+380671112233", "Кардіолог", 9);
+MedicalWorker nurse = new Nurse("N-220", "Ірина Мельник", "+380501234567", "Віддалений моніторинг");
 
-Console.WriteLine($"Ранкові показники: {morning}");
-Console.WriteLine($"Вечірні показники: {evening}");
-Console.WriteLine($"Середні показники: {average}");
-Console.WriteLine($"Середні показники кращі за ліміт: {average < limit}");
-Console.WriteLine($"Оператор ! для критичного стану: {!limit}");
-Console.WriteLine($"Показники після ++: {++average}");
+var process = new ConsultationProcess("Віддалена консультація", (Patient)patient, (Doctor)doctor);
+var result = process.Execute();
+
+Console.WriteLine(patient.Describe());
+Console.WriteLine(doctor.Describe());
+Console.WriteLine(nurse.Describe());
+Console.WriteLine(result);
+Console.WriteLine($"Процес завершений: {process.IsCompleted}");
 Console.WriteLine("Фініш імітації");
 
-public readonly struct VitalSigns : IComparable<VitalSigns>
+public interface IIdentifiable
 {
-    public VitalSigns(double temperature, int pulse, int systolicPressure, int diastolicPressure, int oxygenSaturation)
+    string Id { get; }
+}
+
+public interface IBusinessProcess
+{
+    string Name { get; }
+
+    bool IsCompleted { get; }
+
+    string Execute();
+}
+
+public enum RiskGroup
+{
+    Low,
+    Medium,
+    High
+}
+
+public abstract class Person : IIdentifiable
+{
+    protected Person(string id, string fullName, string phone)
     {
-        Temperature = temperature;
-        Pulse = pulse;
-        SystolicPressure = systolicPressure;
-        DiastolicPressure = diastolicPressure;
-        OxygenSaturation = oxygenSaturation;
+        Id = id;
+        FullName = fullName;
+        Phone = phone;
     }
 
-    public double Temperature { get; }
+    public string Id { get; }
 
-    public int Pulse { get; }
+    public string FullName { get; set; }
 
-    public int SystolicPressure { get; }
+    public string Phone { get; set; }
 
-    public int DiastolicPressure { get; }
+    public bool HasContactPhone() => !string.IsNullOrWhiteSpace(Phone);
 
-    public int OxygenSaturation { get; }
+    public abstract string Describe();
+}
 
-    public double RiskScore => Temperature + Pulse / 10.0 + SystolicPressure / 20.0 + (100 - OxygenSaturation);
-
-    public bool IsCritical() => Temperature >= 38 || Pulse > 110 || SystolicPressure >= 150 || OxygenSaturation < 94;
-
-    public int CompareTo(VitalSigns other) => RiskScore.CompareTo(other.RiskScore);
-
-    public static VitalSigns operator +(VitalSigns left, VitalSigns right)
+public sealed class Patient : Person
+{
+    public Patient(string id, string fullName, string phone, RiskGroup riskGroup)
+        : base(id, fullName, phone)
     {
-        return new VitalSigns(left.Temperature + right.Temperature, left.Pulse + right.Pulse, left.SystolicPressure + right.SystolicPressure, left.DiastolicPressure + right.DiastolicPressure, left.OxygenSaturation + right.OxygenSaturation);
+        RiskGroup = riskGroup;
     }
 
-    public static VitalSigns operator -(VitalSigns left, VitalSigns right)
+    public RiskGroup RiskGroup { get; set; }
+
+    public bool IsHighRisk() => RiskGroup == RiskGroup.High;
+
+    public override string Describe() => $"Пацієнт {FullName}, група ризику: {RiskGroup}";
+}
+
+public abstract class MedicalWorker : Person
+{
+    protected MedicalWorker(string id, string fullName, string phone, string role)
+        : base(id, fullName, phone)
     {
-        return new VitalSigns(left.Temperature - right.Temperature, left.Pulse - right.Pulse, left.SystolicPressure - right.SystolicPressure, left.DiastolicPressure - right.DiastolicPressure, left.OxygenSaturation - right.OxygenSaturation);
+        Role = role;
     }
 
-    public static VitalSigns operator *(VitalSigns vitalSigns, int factor)
+    public string Role { get; protected set; }
+
+    public bool CanContactPatient(Patient patient) => patient.HasContactPhone();
+}
+
+public sealed class Doctor : MedicalWorker
+{
+    public Doctor(string id, string fullName, string phone, string specialization, int yearsOfExperience)
+        : base(id, fullName, phone, "Лікар")
     {
-        return new VitalSigns(vitalSigns.Temperature * factor, vitalSigns.Pulse * factor, vitalSigns.SystolicPressure * factor, vitalSigns.DiastolicPressure * factor, vitalSigns.OxygenSaturation * factor);
+        Specialization = specialization;
+        YearsOfExperience = yearsOfExperience;
     }
 
-    public static VitalSigns operator /(VitalSigns vitalSigns, int divisor)
+    public string Specialization { get; set; }
+
+    public int YearsOfExperience { get; set; }
+
+    public bool IsExperienced() => YearsOfExperience >= 5;
+
+    public override string Describe() => $"{Role} {FullName}, спеціалізація: {Specialization}";
+}
+
+public sealed class Nurse : MedicalWorker
+{
+    public Nurse(string id, string fullName, string phone, string careArea)
+        : base(id, fullName, phone, "Медична сестра")
     {
-        return new VitalSigns(vitalSigns.Temperature / divisor, vitalSigns.Pulse / divisor, vitalSigns.SystolicPressure / divisor, vitalSigns.DiastolicPressure / divisor, vitalSigns.OxygenSaturation / divisor);
+        CareArea = careArea;
     }
 
-    public static VitalSigns operator +(VitalSigns vitalSigns) => vitalSigns;
+    public string CareArea { get; set; }
 
-    public static VitalSigns operator -(VitalSigns vitalSigns)
+    public override string Describe() => $"{Role} {FullName}, напрям: {CareArea}";
+}
+
+public abstract class BusinessProcess : IBusinessProcess
+{
+    protected BusinessProcess(string name)
     {
-        return new VitalSigns(-vitalSigns.Temperature, -vitalSigns.Pulse, -vitalSigns.SystolicPressure, -vitalSigns.DiastolicPressure, -vitalSigns.OxygenSaturation);
+        Name = name;
     }
 
-    public static VitalSigns operator ++(VitalSigns vitalSigns) => vitalSigns + new VitalSigns(0.1, 1, 1, 1, 0);
+    public string Name { get; }
 
-    public static VitalSigns operator --(VitalSigns vitalSigns) => vitalSigns - new VitalSigns(0.1, 1, 1, 1, 0);
+    public bool IsCompleted { get; protected set; }
 
-    public static bool operator !(VitalSigns vitalSigns) => vitalSigns.IsCritical();
+    public abstract string Execute();
+}
 
-    public static bool operator true(VitalSigns vitalSigns) => !vitalSigns.IsCritical();
+public sealed class ConsultationProcess : BusinessProcess
+{
+    public ConsultationProcess(string name, Patient patient, Doctor doctor)
+        : base(name)
+    {
+        Patient = patient;
+        Doctor = doctor;
+    }
 
-    public static bool operator false(VitalSigns vitalSigns) => vitalSigns.IsCritical();
+    public Patient Patient { get; }
 
-    public static bool operator ==(VitalSigns left, VitalSigns right) => left.Equals(right);
+    public Doctor Doctor { get; }
 
-    public static bool operator !=(VitalSigns left, VitalSigns right) => !left.Equals(right);
-
-    public static bool operator <(VitalSigns left, VitalSigns right) => left.CompareTo(right) < 0;
-
-    public static bool operator >(VitalSigns left, VitalSigns right) => left.CompareTo(right) > 0;
-
-    public static bool operator <=(VitalSigns left, VitalSigns right) => left.CompareTo(right) <= 0;
-
-    public static bool operator >=(VitalSigns left, VitalSigns right) => left.CompareTo(right) >= 0;
-
-    public override bool Equals(object? obj) => obj is VitalSigns other && CompareTo(other) == 0;
-
-    public override int GetHashCode() => HashCode.Combine(Temperature, Pulse, SystolicPressure, DiastolicPressure, OxygenSaturation);
-
-    public override string ToString() => $"T={Temperature:0.0}°C, пульс={Pulse}, тиск={SystolicPressure}/{DiastolicPressure}, SpO2={OxygenSaturation}%";
+    public override string Execute()
+    {
+        IsCompleted = true;
+        return $"Процес '{Name}': {Doctor.FullName} консультує пацієнта {Patient.FullName}.";
+    }
 }
