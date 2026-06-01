@@ -148,7 +148,3 @@ classDiagram
     ConsultationProcess --> MedicalRecord
     ConsultationProcess --> RemoteMonitoringDevice
 ```
-
-## Примітка щодо дат
-
-Для захисту можна вести чесний журнал виконання за реальними датами роботи. Історію Git-комітів заднім числом підробляти не потрібно.
